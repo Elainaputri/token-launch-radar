@@ -11,7 +11,8 @@ refuses another entry from this account:
 > longer holds the account to it, at no time it tells in advance. No step the account can take
 > raises it.
 
-The quota answer (`GET /api/competitions/token-radar-01/quota`) on 2026-12-06:
+The quota answer (`GET /api/competitions/token-radar-01/quota`), checked in three consecutive
+rounds on 2026-12-06:
 
 | Field | Value |
 | --- | --- |
@@ -26,12 +27,14 @@ stays ready in case a later weighing raises the account's total.
 ## The entry
 
 - **Repository**: https://github.com/Elainaputri/token-launch-radar (public, MIT)
-- **Commit**: `a3052cb2b9448c3a81bdb715320ff1ea45534379` (verified on GitHub)
+- **Entry commit**: `63d3796d118c559784f2e1d4afaa484970d49e22` (verified on GitHub; earlier
+  commits `a3052cb2...` and `54cc5170...` are superseded by it)
 - **Title prepared for the form**: "Pre-token launch radar with comparable valuation"
-- **Transcript bundle**: `/root/makefun/bundle.tar.gz`, made with DeepSeek Harness declared
-  (`--harness "DeepSeek Harness" --harness-version 0.2.3-alpha.3 --provider subq --model
-  subq-savant-latest --effort default --instructions none --mcp none`); the system prompt is
-  in-session, the opening prompt is typed.
+- **Transcript bundle**: `/root/makefun/bundle.tar.gz`, 819,639 bytes, sha256
+  `a54378a3ae70089d9f3c5248a88cd9e3e5ed5fb6b05be46982764c4a5e0b782c`, made with DeepSeek Harness
+  declared (`--harness "DeepSeek Harness" --harness-version 0.2.3-alpha.3 --provider subq
+  --model subq-savant-latest --effort default --instructions none --mcp none`); the system prompt
+  is in-session, the opening prompt is typed.
 
 ## What was built
 
@@ -48,20 +51,21 @@ protocol. Farm plans are category profiles with chain, action, capital, qualifyi
 exit note, cost, time and risks, plus an effort score.
 
 The dashboard is a dark, dense, sortable board with summary figures, filters (search, category,
-chain, TVL, confidence) kept in the URL hash, a live-token table, and a two-column detail view
-with the working, peers, farm plan, effort and "why this rank".
+chain, TVL, confidence) kept in the URL hash, a live-token table that follows the same filters,
+and a two-column detail view with the working, peers, farm plan, effort and "why this rank".
 
 ## Verification
 
-- `node main.ts`: 178 rows, watchlist 40/40, board gate checks pass; dossier 1,021,070 bytes
+- `node main.ts`: 178 rows, watchlist 40/40, board gate checks pass; dossier 1,021,787 bytes
   (gate 1.5 MiB), dashboard source 53,555 bytes (cap 65,536), screenshots 184 KB / 330 KB /
   210 KB at 1440x900 (long side 1440, short side 900).
-- `node --test test/model.test.ts`: 13 tests, 13 pass.
+- `node --test test/model.test.ts`: 16 tests, 16 pass (the board's contract, the working
+  multiplying out, no network address in the page, the screenshots' format).
 - Sensitivity of every constant by x0.9 and x1.1 (24 runs): Spearman 0.9997 to 1.0000, top ten
   keeps 9 or 10 of 10.
 - Kit check on the pushed commit and the bundle: 14 pass, 0 fail, 6 skip, 5 checked at
-  submission; `thinking_reproduces` 73.5% (1632 of 2219 lines), `main.ts` 63 authored lines,
-  `thinking_revised` from 7 messages on `lib/model.ts`, `thinking_turns` 86,
+  submission; `thinking_reproduces` 74.9% (1764 of 2353 lines), `main.ts` 63 authored lines,
+  `thinking_revised` from 7 messages on `dashboard/app.js`, `thinking_turns` 99,
   `transcripts_run_record` pass, `thinking_own_work` pass.
 
 ## Scores
@@ -91,7 +95,7 @@ this session could not add to them.
 cd ~/makefun/kit
 node cli/makefun.mjs submit --competition token-radar-01 \
   --repo-url https://github.com/Elainaputri/token-launch-radar \
-  --commit a3052cb2b9448c3a81bdb715320ff1ea45534379 \
+  --commit 63d3796d118c559784f2e1d4afaa484970d49e22 \
   --title "Pre-token launch radar with comparable valuation" \
   --bundle ~/makefun/bundle.tar.gz \
   --keypair ~/.makefun/keypairs/https_make.fun.json
