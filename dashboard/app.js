@@ -129,6 +129,16 @@
     if (key === 'effort') return r.effort;
     return r.implied_value_usd;
   }
+  function liveFiltered() {
+    var q = state.q.trim().toLowerCase();
+    return DATA.live.filter(function (r) {
+      if (state.category !== 'all' && (r.category || 'Other') !== state.category) return false;
+      if (state.chain !== 'all' && r.chains.indexOf(state.chain) < 0) return false;
+      if (!inTvl(r.tvl_usd)) return false;
+      if (!q) return true;
+      return [r.name, r.slug, r.category || '', r.chains.join(' ')].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+  }
   function sorted(list) {
     return list.slice().sort(function (a, b) {
       var av = sortValue(a, state.sort);
@@ -232,7 +242,7 @@
       option('100to1b', '$100M to $1B', state.tvl), option('gte1b', '$1B and up', state.tvl));
     tvl.addEventListener('change', function () { state.tvl = tvl.value; writeHash(); syncChips(); renderTable(); });
 
-    var conf = el('select', { id: 'conf', 'aria-label': 'Filter by confidence' },
+    var conf = el('select', { id: 'conf', 'aria-label': 'Filter by confidence', disabled: state.tab === 'live' ? 'disabled' : null, title: state.tab === 'live' ? 'Confidence filters the pre-token board only' : null },
       option('all', 'Any confidence', state.conf), option('hi', 'High (70+)', state.conf), option('mid', 'Medium (50-69)', state.conf), option('lo', 'Low (under 50)', state.conf));
     conf.addEventListener('change', function () { state.conf = conf.value; writeHash(); syncChips(); renderTable(); });
 
@@ -378,7 +388,8 @@
 
   function liveTable() {
     var tbody = el('tbody');
-    DATA.live.forEach(function (r, i) {
+    var list = liveFiltered();
+    list.forEach(function (r, i) {
       tbody.appendChild(el('tr', null,
         el('td', { class: 'rank' }, el('b', { class: 'num', text: String(i + 1) })),
         el('td', null, el('div', { class: 'proto' }, el('b', { text: r.name }), el('span', { text: (r.category || 'Other') + ' on ' + (r.chains.length ? r.chains.slice(0, 2).join(', ') : 'an unnamed chain') }))),
@@ -392,7 +403,7 @@
     return el('div', { class: 'panel' },
       el('div', { class: 'table-wrap' },
         el('table', null,
-          el('caption', { text: 'These protocols already record a token: their market cap is the market\'s own figure, not the model\'s. Their multiples are what the board\'s comparables are drawn from.' }),
+          el('caption', { text: 'These protocols already record a token: their market cap is the market\'s own figure, not the model\'s. Their multiples are what the board\'s comparables are drawn from. ' + list.length + ' of ' + DATA.live.length + ' shown.' }),
           el('thead', null, el('tr', null,
             el('th', { scope: 'col', text: '#' }), el('th', { scope: 'col', text: 'Protocol' }), el('th', { scope: 'col', text: 'TVL' }),
             el('th', { scope: 'col', text: '7d' }), el('th', { scope: 'col', text: 'Market cap' }), el('th', { scope: 'col', text: 'Mcap/TVL' }), el('th', { scope: 'col', text: 'Status' })
@@ -622,7 +633,7 @@
     if (!refs.tableWrap) return;
     refs.tableWrap.textContent = '';
     refs.tableWrap.appendChild(state.tab === 'pre' ? boardTable() : liveTable());
-    var n = state.tab === 'pre' ? filtered().length : DATA.live.length;
+    var n = state.tab === 'pre' ? filtered().length : liveFiltered().length;
     if (refs.showing) refs.showing.innerHTML = '<b>' + n + '</b> ' + (state.tab === 'pre' ? 'of ' + DATA.rows.length + ' protocols' : 'token-bearing protocols');
   }
 

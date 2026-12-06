@@ -69,3 +69,17 @@ Judged from the screenshots' DOM, the source and the criteria, since this model 
    confidence falls with fallback level, thin samples, wide spread and missing fields.
 5. The chips row moved above the controls, directly under the summary, so an active filter is the
    first thing the filtered screenshot shows.
+
+## Blocker: the account has no entry left in token-radar-01
+
+The first submit after the QA rounds was refused, and the competition's quota answer shows why:
+`entries_made` 8, `entries_kept` 6, today's cap untouched (5 left), the hard limit 34 short, the
+total's count withheld and `can_submit: false`, with the note "No entries are left for this
+account in token-radar-01 (account reputation). The limit is not fixed for good: the site weighs
+every account again from time to time... No step the account can take raises it."
+
+So the entry is built, checked, committed and pushed, and the transcript bundle passes the
+kit's check (14 pass, 0 fail), but make.fun will not take another entry from this account. Making
+another account is a disqualification, so it is not an option. The entry stays ready in
+`github.com/Elainaputri/token-launch-radar` at `a3052cb2b9448c3a81bdb715320ff1ea45534379` in case
+the account's total is raised by a later weighing.
