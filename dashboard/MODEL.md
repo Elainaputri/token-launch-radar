@@ -16,7 +16,10 @@ row and in its detail view:
 
 1. **category**: token-bearing protocols with the same DefiLlama category;
 2. **family**: the category's relatives, when the category has fewer than 4 usable peers
-   (credit, liquidity, real-assets, curation, staking, derivatives, rails, ai, services);
+   (credit, capital allocation, trading, real assets, staking, rails, ai, services). Risk Curators,
+   Onchain Capital Allocators, Yield and Yield Aggregators share capital allocation, so a small
+   category meets a real peer group before it ever reaches the whole market; CDP shares credit
+   with lending and stable assets, Dexs shares trading with derivatives and perps;
 3. **global**: every token-bearing protocol, when even the family is thin.
 
 Each pool is trimmed by IQR (values outside Q1-1.5xIQR .. Q3+1.5xIQR are dropped), then its median
@@ -42,9 +45,21 @@ confidence instead of inventing a value.
 
 - **Range**: the pool's P25-P75 spread is applied around the multiple actually used, so the middle
   estimate always sits inside it; a pool thinner than 4 peers is widened by 25%.
-- **Confidence** (20..96): starts at 92 and falls with the fallback level (family -12, global -24),
-  a thin sample (-10), a wide spread (-6 to -12), a missing growth or listing record (-8 each), no
-  category (-10), no chains (-5) and a TVL under $10M (-4).
+- **Confidence** (20..96) is computed per protocol, not per pool, and every component is listed in
+  the detail view: it starts at 92 and falls with the pool's fallback level (family -12, market
+  -24), a thin sample (up to -8 as the peer count falls below 8), a wide peer spread (IQR/median
+  over 0.8: -6, over 1.5: -12), a volatile seven-day change (|change| over 10%: -2, over 25%: -6,
+  over 50%: -10), a young listing (under 180 days: -8, under a year: -4), a single chain (-4), a
+  small TVL (under $25M: -3, under $10M: -6), no category (-10), no chains (-5), and a missing
+  growth or listing record (-8 each). Two RWA protocols with the same pool can therefore differ:
+  one with a -72% week and a fresh listing scores lower than an old, steady one.
+
+- **Possible parent token**: a row whose name reads as a stable asset, begins with the chain it
+  runs on, or contains a protocol whose token already trades is flagged as a possible product of
+  an existing token (13 rows in this snapshot, USDD, Bittensor dTAO and Plume Vaults among them).
+  It stays on the board, because the watchlist's coverage is the gate's, and loses 12 points of
+  confidence; the flag is a heuristic to check, never a fact, and the snapshot still records no
+  token for it.
 
 ## 4. What is ranked
 
@@ -60,7 +75,7 @@ The output is a pure function of the snapshot: no clock, no randomness, every so
 slug. The program runs twice in the grade and must write the same bytes.
 
 A ±10% change of each constant (24 perturbations, `tools/sensitivity.mjs`) leaves the ranking
-essentially unchanged: Spearman rank correlation 0.9997 to 1.0000, mean rank shift at most 0.73,
+essentially unchanged: Spearman rank correlation 0.9997 to 1.0000, mean rank shift at most 0.63,
 and the top ten keeps 9 or 10 of its members in every case. The weakest perturbation is the chain
 ceiling at x0.9.
 

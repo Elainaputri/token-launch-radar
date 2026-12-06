@@ -98,3 +98,35 @@ the viewport, WCAG AA contrast.
 Three tests were added to keep the next changes honest: the working shown for each row
 multiplies out to its implied value, the dashboard source names no network address at all, and the
 three screenshots are whole PNGs of 1440x900 within the byte cap.
+
+## QA round 4: the review of the screenshots and the model
+
+Six findings, fixed in priority order.
+
+1. **Confidence was one number per pool.** It is now computed per protocol from the components
+   the detail view lists: the pool's level, the sample size, the peer spread (IQR/median), the
+   size of the seven-day change, a young or missing listing, a single chain, a small TVL and a
+   missing category. The board now shows 40 distinct values (41 to 85) instead of a handful.
+2. **The top of the board leaned on the whole-market pool.** The category families were widened
+   (capital allocation, credit, trading, real assets, staking, rails, ai, services), so the pool
+   mix is now 79 category / 99 family / 0 market; the top ten changed with it, which is the
+   correct result of a better peer group, and is recorded in README.md. Peers are chosen by
+   category or family first and TVL closeness after, and each peer says which pool it came from.
+3. **A row may be a product of a token that exists.** A heuristic flag ("possible parent token")
+   marks 13 rows whose name reads as a stable asset, begins with the chain it runs on, or contains
+   a protocol whose token trades; it gives the reason, keeps the row for the watchlist's coverage,
+   and takes 12 points of confidence.
+4. **The board was not dense enough.** The summary, controls, model strip and rows were compacted
+   and the protocol cell made one line: 20 full rows now show at 1440x900, with no clipped row.
+5. **Small labels were cut.** The search placeholder is "Search", the filter chips show display
+   labels ("Confidence: High 70+"), and the mean-confidence card reads "pools: 79 category · 99
+   family · 0 global".
+6. **Farm plans repeated the chain and were generic.** The chain is named once, in the first
+   step, and each category has its own access step, qualifying activity and exit: RWA (KYC,
+   minimum ticket, redemption window), Dexs (LP range, rebalance, impermanent loss), CDP
+   (collateral ratio, mint/repay, depeg), Risk Curators (vault comparison, underlying market
+   risk), and the rest. No URL and no points program is invented.
+
+Verified after the fixes: 16 tests pass; the board audit is clean (no NaN or undefined text, no
+clipped element, no element past the viewport, WCAG AA contrast); the dossier is 1,229,696 bytes
+with its text uncut; the three screenshots are 1440x900 at 251/354/270 KB.

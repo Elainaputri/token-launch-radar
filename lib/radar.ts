@@ -4,7 +4,7 @@
 // pre-token protocols that are real subjects, not wrapped, staked or bridged products of a token
 // that already trades. Protocols whose token trades are kept apart as comparables, never ranked.
 
-import { comparables, globalPool, median, recordsNoToken, usd, valuate, MODEL } from './model.ts';
+import { comparables, globalPool, median, recordsNoToken, tokenTrades, usd, valuate, MODEL } from './model.ts';
 import type { Comparable, Pool, Snapshot, SnapshotProtocol, Valuation } from './model.ts';
 import { farmPlan } from './farm.ts';
 
@@ -32,6 +32,50 @@ export interface BoardRow {
   capital_usd: number;
   hold_days: number;
   risks: string[];
+  parent_hint: ParentHint | null;
+  confidence_parts: { label: string; delta: number }[];
+}
+
+/** Why a row may already have a parent token: a stable asset, a chain-branded product, a name overlap. */
+export interface ParentHint {
+  kind: 'stable' | 'chain' | 'name';
+  reason: string;
+  matches: string[];
+}
+
+/**
+ * A heuristic, clearly labelled as one: a row whose name reads as a stable asset, begins with the
+ * chain it runs on, or contains a protocol whose token already trades may be a product of a token
+ * that exists. It never removes the row: the watchlist's coverage is the gate's, and the snapshot
+ * still records no token for it.
+ */
+export function parentHint(p: SnapshotProtocol, snapshot: Snapshot): ParentHint | null {
+  const stableName = /\bUSD[A-Za-z]{0,4}\b/.test(p.name) || /(^|\s)(USD|DAI|EURC?)(\s|$)/i.test(p.name);
+  const stableCategory = ['Stablecoin Issuer', 'Stablecoin Wrapper', 'Dual-Token Stablecoin', 'Algo-Stables'].includes(p.category ?? '');
+  if (stableName || stableCategory) {
+    return { kind: 'stable', reason: `its name or category reads as a stable asset (${p.category ?? 'no category'}), and a stable asset is usually issued by a team that already holds a token`, matches: [] };
+  }
+  const first = p.name.split(/\s+/)[0]!.toLowerCase();
+  if (first.length >= 4 && p.category !== 'Chain') {
+    const chain = p.chains.find((c) => c.split(' ')[0]!.toLowerCase() === first);
+    if (chain !== undefined) {
+      const siblings = snapshot.protocols.filter((x) => x.chains.includes(chain) && tokenTrades(x));
+      if (siblings.length > 0) {
+        return { kind: 'chain', reason: `its name begins with ${first}, the chain it runs on, where ${siblings.length} protocols already record a token (${siblings.slice(0, 3).map((x) => x.name).join(', ')})`, matches: siblings.slice(0, 3).map((x) => x.name) };
+      }
+    }
+  }
+  const hay = ` ${p.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
+  const matches: string[] = [];
+  for (const t of snapshot.protocols) {
+    if (!tokenTrades(t)) continue;
+    const n = t.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (n.length >= 5 && hay.includes(` ${n} `)) matches.push(t.name);
+  }
+  if (matches.length > 0) {
+    return { kind: 'name', reason: `its name contains ${matches.slice(0, 3).join(', ')}, protocols whose tokens already trade in this snapshot`, matches: matches.slice(0, 3) };
+  }
+  return null;
 }
 
 /** A protocol whose token trades: a comparable and a market fact, never a rank. */
@@ -138,6 +182,11 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; data: Radar
 
   const rows = scored.map(({ p, v }, i) => {
     const plan = farmPlan(p, v.age_days, v.implied);
+    const hint = parentHint(p, snapshot);
+    if (hint !== null) {
+      v.confidence = Math.max(20, Math.min(96, v.confidence - 12));
+      v.confidence_parts.push({ label: `possible parent token: ${hint.reason}`, delta: -12 });
+    }
     return {
       rank: i + 1,
       slug: p.slug,
@@ -161,6 +210,8 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; data: Radar
       capital_usd: plan.capital_usd,
       hold_days: plan.hold_days,
       risks: plan.risks,
+      parent_hint: hint,
+      confidence_parts: v.confidence_parts,
       peers: v.peers,
       steps: v.steps,
       adjustments: v.adjustments,

@@ -136,20 +136,25 @@ export interface Comparable {
 
 /** The category families: a category too thin to speak for itself borrows its relatives' peers. */
 const FAMILY_OF: Record<string, string> = {
+  // credit: lending markets and the stable value they mint
   Lending: 'credit', CDP: 'credit', 'CDP Manager': 'credit', 'Collateral Management': 'credit',
   'Collateral Markets': 'credit', 'Uncollateralized Lending': 'credit', 'Interest Rate Derivatives': 'credit',
-  Dexs: 'liquidity', Yield: 'liquidity', 'Yield Aggregator': 'liquidity', 'Leveraged Farming': 'liquidity',
-  'Liquidity Manager': 'liquidity', Farm: 'liquidity', 'Options Vault': 'liquidity', Indexes: 'liquidity',
-  RWA: 'real-assets', 'Stablecoin Issuer': 'real-assets', 'Stablecoin Wrapper': 'real-assets',
-  'Dual-Token Stablecoin': 'real-assets', 'Algo-Stables': 'real-assets', 'Reserve Currency': 'real-assets',
-  Payments: 'real-assets', 'Crypto Card Issuer': 'real-assets',
-  'Risk Curators': 'curation', 'Onchain Capital Allocator': 'curation', 'Governance Incentives': 'curation',
-  Launchpad: 'curation',
+  'Stablecoin Issuer': 'credit', 'Stablecoin Wrapper': 'credit', 'Dual-Token Stablecoin': 'credit', 'Algo-Stables': 'credit',
+  // capital allocation: who puts money to work, and where
+  'Risk Curators': 'capital-allocation', 'Onchain Capital Allocator': 'capital-allocation', Yield: 'capital-allocation',
+  'Yield Aggregator': 'capital-allocation', 'Governance Incentives': 'capital-allocation', Launchpad: 'capital-allocation',
+  Farm: 'capital-allocation', Indexes: 'capital-allocation', 'Options Vault': 'capital-allocation', 'Asset Management': 'capital-allocation',
+  // trading: venues, perps and market structure
+  Dexs: 'trading', Derivatives: 'trading', Options: 'trading', Synthetics: 'trading', 'Basis Trading': 'trading',
+  'Prediction Market': 'trading', 'Leveraged Farming': 'trading', 'Liquidity Manager': 'trading',
+  // real assets and payments
+  RWA: 'real-assets', Payments: 'real-assets', 'Crypto Card Issuer': 'real-assets', 'Reserve Currency': 'real-assets', CeDeFi: 'real-assets',
+  // staking and restaking
   'Liquid Staking': 'staking', 'Liquid Restaking': 'staking', Restaking: 'staking', 'Staking Pool': 'staking',
   'Restaked BTC': 'staking', 'Anchor BTC': 'staking', 'Decentralized BTC': 'staking',
-  Derivatives: 'derivatives', 'Basis Trading': 'derivatives', Options: 'derivatives',
-  Synthetics: 'derivatives', 'Prediction Market': 'derivatives', CeDeFi: 'derivatives',
+  // rails: chains, bridges and exchanges
   Bridge: 'rails', 'Canonical Bridge': 'rails', 'Cross Chain Bridge': 'rails', CEX: 'rails', Chain: 'rails',
+  // ai and services
   'AI Agents': 'ai', 'Decentralized AI': 'ai',
   Insurance: 'services', Privacy: 'services', 'NFT Marketplace': 'services', 'OTC Marketplace': 'services',
   'Token Locker': 'services', DOR: 'services',
@@ -267,6 +272,14 @@ export interface Peer {
   tvl_usd: number;
   mcap_usd: number;
   ratio: number;
+  /** Where the peer came from: the same category, its family, or the whole market. */
+  source: 'category' | 'family' | 'market';
+}
+
+/** One line of the confidence score: what moved it and by how much. */
+export interface ConfidencePart {
+  label: string;
+  delta: number;
 }
 
 /** One line of the step-by-step working the detail view shows. */
@@ -290,6 +303,7 @@ export interface Valuation {
   adjustments: Adjustment[];
   peers: Peer[];
   steps: ValuationStep[];
+  confidence_parts: ConfidencePart[];
 }
 
 /** The model's constants, stated on the page and in the source. */
@@ -313,35 +327,45 @@ export const MODEL = {
 function peersFor(p: SnapshotProtocol, comps: Comparable[]): Peer[] {
   const closeness = (a: Comparable, b: Comparable): number =>
     Math.abs(Math.log(a.tvl_usd / p.tvl_usd)) - Math.abs(Math.log(b.tvl_usd / p.tvl_usd)) || b.tvl_usd - a.tvl_usd;
-  const chosen: Comparable[] = [];
-  const take = (list: Comparable[], upTo: number): void => {
+  const chosen: { c: Comparable; source: Peer['source'] }[] = [];
+  const take = (list: Comparable[], upTo: number, source: Peer['source']): void => {
     for (const c of list.slice().sort(closeness)) {
       if (chosen.length >= upTo) break;
-      if (!chosen.some((x) => x.slug === c.slug)) chosen.push(c);
+      if (!chosen.some((x) => x.c.slug === c.slug)) chosen.push({ c, source });
     }
   };
-  if (p.category !== null) take(comps.filter((c) => c.category === p.category), 3);
+  if (p.category !== null) take(comps.filter((c) => c.category === p.category), 3, 'category');
   const family = p.category === null ? undefined : FAMILY_OF[p.category];
-  if (family !== undefined) take(comps.filter((c) => c.category !== null && FAMILY_OF[c.category] === family), 5);
-  take(comps, 5);
-  return chosen.slice(0, 5).map((c) => ({ slug: c.slug, name: c.name, symbol: c.symbol, category: c.category, tvl_usd: c.tvl_usd, mcap_usd: c.mcap_usd, ratio: c.ratio }));
+  if (family !== undefined) take(comps.filter((c) => c.category !== null && FAMILY_OF[c.category] === family), 5, 'family');
+  take(comps, 5, 'market');
+  return chosen.slice(0, 5).map(({ c, source }) => ({ slug: c.slug, name: c.name, symbol: c.symbol, category: c.category, tvl_usd: c.tvl_usd, mcap_usd: c.mcap_usd, ratio: c.ratio, source }));
 }
 
-/** The confidence score: how much of the model's own evidence the row has, 20 to 96. */
-function confidenceOf(p: SnapshotProtocol, pool: Pool): number {
+/**
+ * The confidence score, as the components that made it: starts at 92 and falls with the pool's
+ * fallback level, a thin sample, a wide spread, a volatile or missing seven-day change, a young
+ * or missing listing, a single chain, a small TVL and a missing category. 20 to 96.
+ */
+export function confidenceParts(p: SnapshotProtocol, pool: Pool, age: number | null): { score: number; parts: ConfidencePart[] } {
+  const parts: ConfidencePart[] = [];
   let c = 92;
-  c -= pool.level === 'family' ? 12 : pool.level === 'global' ? 24 : 0;
-  if (pool.n < 4) c -= 10;
-  else if (pool.n < 8) c -= 4;
+  const add = (label: string, delta: number): void => {
+    if (delta === 0) return;
+    c += delta;
+    parts.push({ label, delta });
+  };
+  add(pool.level === 'family' ? 'category family pool' : pool.level === 'global' ? 'whole-market pool' : '', pool.level === 'family' ? -12 : pool.level === 'global' ? -24 : 0);
+  add(pool.n < 8 ? `thin sample: ${pool.n} peers` : '', pool.n >= 8 ? 0 : -Math.min(8, 8 - pool.n));
   const relIqr = pool.median > 0 ? pool.iqr / pool.median : 1;
-  if (relIqr > 1.5) c -= 12;
-  else if (relIqr > 0.8) c -= 6;
-  if (p.change_7d === null) c -= 8;
-  if (p.listed_at === null) c -= 8;
-  if (p.category === null) c -= 10;
-  if (p.chains.length === 0) c -= 5;
-  if (p.tvl_usd < 1e7) c -= 4;
-  return clamp(Math.round(c), 20, 96);
+  add(relIqr > 0.8 ? `wide peer spread: IQR/median ${relIqr.toFixed(2)}` : '', relIqr > 1.5 ? -12 : relIqr > 0.8 ? -6 : 0);
+  const g = p.change_7d;
+  add(g === null ? 'no seven-day record' : Math.abs(g) > 10 ? `volatile seven-day change: ${pct(g)}` : '', g === null ? -8 : Math.abs(g) > 50 ? -10 : Math.abs(g) > 25 ? -6 : Math.abs(g) > 10 ? -2 : 0);
+  add(age === null ? 'no listed_at record' : age < 180 ? `young listing: ${age} days` : age < 365 ? `listing under a year: ${age} days` : '', age === null ? -8 : age < 180 ? -8 : age < 365 ? -4 : 0);
+  add(p.chains.length === 1 ? 'a single chain' : '', p.chains.length === 1 ? -4 : 0);
+  add(p.tvl_usd < 1e7 ? `small TVL: ${usd(p.tvl_usd)}` : p.tvl_usd < 25e6 ? `TVL under $25M: ${usd(p.tvl_usd)}` : '', p.tvl_usd < 1e7 ? -6 : p.tvl_usd < 25e6 ? -3 : 0);
+  add(p.category === null ? 'no category' : '', p.category === null ? -10 : 0);
+  add(p.chains.length === 0 ? 'no chains' : '', p.chains.length === 0 ? -5 : 0);
+  return { score: clamp(Math.round(c), 20, 96), parts };
 }
 
 /**
@@ -401,7 +425,8 @@ export function valuate(p: SnapshotProtocol, snapshot: Snapshot, comps: Comparab
     { n: 8, label: 'Implied value', value: usd(implied), detail: `middle estimate; the P25-P75 range is ${usd(low)} to ${usd(high)}; the entry's claim, not a price` },
   ];
 
-  return { implied, low, high, confidence: confidenceOf(p, pool), ratio, pool, age_days: age, growth_pct: growth, adjustments, peers: peersFor(p, comps), steps };
+  const conf = confidenceParts(p, pool, age);
+  return { implied, low, high, confidence: conf.score, confidence_parts: conf.parts, ratio, pool, age_days: age, growth_pct: growth, adjustments, peers: peersFor(p, comps), steps };
 }
 
 // ------------------------------------------------------------------ formatting

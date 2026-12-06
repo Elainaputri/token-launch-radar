@@ -183,7 +183,7 @@
     return el('section', { class: 'summary', 'aria-label': 'Summary' },
       stat('Protocols ranked', String(s.board_size), '<b>' + s.watchlist_covered + '/' + s.watchlist_size + '</b> watchlist &middot; <b>' + s.early_size + '</b> early'),
       stat('Total implied value', fmtUsd(s.total_implied_usd), 'median <b>' + fmtUsd(s.median_implied_usd) + '</b>'),
-      stat('Mean confidence', s.mean_confidence + '/100', s.pools.category + ' category &middot; ' + s.pools.family + ' family &middot; ' + s.pools.global + ' global'),
+      stat('Mean confidence', s.mean_confidence + '/100', 'pools: ' + s.pools.category + ' category &middot; ' + s.pools.family + ' family &middot; ' + s.pools.global + ' global'),
       stat('Top category', s.top_category, '<b>' + s.top_category_count + '</b> rows &middot; ' + fmtUsd(s.top_category_implied_usd), s.top_category.length > 14),
       stat('Comparables', String(s.live_size), 'token-bearing &middot; global <b>' + fmtMult(s.global_median) + '</b>')
     );
@@ -206,7 +206,7 @@
     return el('div', { class: 'model-strip' },
       el('div', { class: 'ms-item wide' },
         el('b', { text: 'Model ' + m.version }),
-        el('span', { class: 'formula-line', text: 'implied = TVL x comparable median x size x growth x age x chains, from the snapshot alone' })
+        el('span', { class: 'formula-line', text: 'implied = TVL x comparable x size x growth x age x chains' })
       ),
       el('div', { class: 'ms-item' },
         el('b', { text: 'Pool' }),
@@ -216,17 +216,17 @@
       ),
       el('div', { class: 'ms-item' },
         el('b', { text: 'Separated' }),
-        el('span', { text: s.live_size + ' token-bearing protocols are comparables' })
+        el('span', { text: s.live_size + ' token-bearing comparables' })
       ),
       el('div', { class: 'ms-item' },
         el('b', { text: 'Confidence' }),
-        el('span', { text: 'falls with the pool level, a thin sample, a wide spread and missing fields' })
+        el('span', { text: 'pool, sample, spread, fields' })
       )
     );
   }
 
   function controls() {
-    var search = el('input', { type: 'search', id: 'q', placeholder: 'Name, category, chain or pool', value: state.q, 'aria-label': 'Search the board' });
+    var search = el('input', { type: 'search', id: 'q', placeholder: 'Search', value: state.q, 'aria-label': 'Search the board' });
     search.addEventListener('input', function () { state.q = search.value; writeHash(); syncChips(); renderTable(); });
 
     var cat = el('select', { id: 'category', 'aria-label': 'Filter by category' }, el('option', { value: 'all', text: 'All categories' }),
@@ -276,6 +276,8 @@
 
   // ---------------------------------------------------------------- chips: what is filtering
 
+  var CONF_LABEL = { hi: 'High 70+', mid: 'Medium 50-69', lo: 'Low under 50' };
+  var TVL_LABEL = { lt25: 'Under $25M', '25to100': '$25M to $100M', '100to1b': '$100M to $1B', gte1b: '$1B and up' };
   function chip(label, value, clear) {
     var b = el('button', { type: 'button', 'aria-label': 'Clear ' + label, text: 'x' });
     b.addEventListener('click', clear);
@@ -287,8 +289,8 @@
     if (state.q) refs.chips.appendChild(chip('Search', state.q, function () { state.q = ''; writeHash(); renderShell(); renderTable(); }));
     if (state.category !== 'all') refs.chips.appendChild(chip('Category', state.category, function () { state.category = 'all'; writeHash(); renderShell(); renderTable(); }));
     if (state.chain !== 'all') refs.chips.appendChild(chip('Chain', state.chain, function () { state.chain = 'all'; writeHash(); renderShell(); renderTable(); }));
-    if (state.tvl !== 'all') refs.chips.appendChild(chip('TVL', state.tvl, function () { state.tvl = 'all'; writeHash(); renderShell(); renderTable(); }));
-    if (state.conf !== 'all') refs.chips.appendChild(chip('Confidence', state.conf, function () { state.conf = 'all'; writeHash(); renderShell(); renderTable(); }));
+    if (state.tvl !== 'all') refs.chips.appendChild(chip('TVL', TVL_LABEL[state.tvl] || state.tvl, function () { state.tvl = 'all'; writeHash(); renderShell(); renderTable(); }));
+    if (state.conf !== 'all') refs.chips.appendChild(chip('Confidence', CONF_LABEL[state.conf] || state.conf, function () { state.conf = 'all'; writeHash(); renderShell(); renderTable(); }));
   }
 
   // ---------------------------------------------------------------- the board table
@@ -328,7 +330,8 @@
         el('td', { class: 'rank' }, el('b', { class: 'num', text: String(r.rank) })),
         el('td', null, el('div', { class: 'proto' },
           el('b', { text: r.name }),
-          el('span', { text: (r.category || 'Other') + ' on ' + (r.chains.length ? r.chains.slice(0, 2).join(', ') : 'an unnamed chain') })
+          r.parent_hint ? el('span', { class: 'hint', title: r.parent_hint.reason, text: 'parent token?' }) : null,
+          el('span', { text: (r.category || 'Other') + ' \u00b7 ' + (r.chains.length ? r.chains.slice(0, 2).join(', ') + (r.chains.length > 2 ? ' +' + (r.chains.length - 2) : '') : 'no chain') })
         )),
         el('td', { class: 'num', text: fmtUsd(r.tvl_usd) }),
         el('td', { class: 'num ' + (r.change_7d === null ? '' : r.change_7d >= 0 ? 'pos' : 'neg'), text: fmtPct(r.change_7d) }),
@@ -349,7 +352,6 @@
     return el('div', { class: 'panel' },
       el('div', { class: 'table-wrap' },
         el('table', null,
-          el('caption', { text: 'Pre-token protocols ranked by the model\'s implied value. A row opens its working, peers and farm plan.' }),
           el('thead', null, el('tr', null,
             sortHeader('rank', 'Rank'), sortHeader('name', 'Protocol'), sortHeader('tvl', 'TVL'), sortHeader('growth', '7d'),
             sortHeader('age', 'Age'), sortHeader('ratio', 'Cmp'), sortHeader('conf', 'Conf'), sortHeader('implied', 'Implied value'), sortHeader('effort', 'Effort')
@@ -477,7 +479,7 @@
       whySection(r),
       el('div', { class: 'detail-cols' },
         el('div', { class: 'detail-col' }, workingSection(r), peersSection(r)),
-        el('div', { class: 'detail-col' }, planSection(r), effortSection(r))
+        el('div', { class: 'detail-col' }, planSection(r), confidenceSection(r), parentSection(r), effortSection(r))
       ),
       el('p', { class: 'disclaimer', html: 'The snapshot <b>records no token</b> for this protocol: that is its record, not proof it has none. The implied value is this entry\'s claim from the snapshot\'s figures, <b>not a price</b>, and it predicts neither whether nor when a token is issued.' })
     );
@@ -500,6 +502,30 @@
       'applied to <b>' + fmtUsd(r.tvl_usd) + '</b> of TVL, a seven-day change of <b>' + fmtPct(r.change_7d) + '</b>, ' +
       '<b>' + (r.age_days === null ? 'an unlisted age' : r.age_days + ' days') + '</b> with no token, and <b>' + r.chains.length + '</b> chains.' + neighbours;
     return el('section', { class: 'section' }, el('h3', { text: 'Why this rank' }), el('p', { class: 'why', html: html }));
+  }
+
+  function parentSection(r) {
+    if (!r.parent_hint) return null;
+    return el('section', { class: 'section' },
+      el('h3', { text: 'Possible parent token' }),
+      el('div', { class: 'parent-box' },
+        el('b', { text: 'Heuristic flag: ' + r.parent_hint.kind }),
+        el('p', { text: r.parent_hint.reason + '.' }),
+        el('p', { text: 'The snapshot still records no token for it, and the watchlist requires the row, so it stays on the board with a 12-point lower confidence. Treat this as a hint to check, never as a fact.' })
+      )
+    );
+  }
+
+  function confidenceSection(r) {
+    var lines = [el('div', null, el('span', { text: 'starts at' }), el('span', { class: 'base', text: '92' }))];
+    r.confidence_parts.forEach(function (part) {
+      lines.push(el('div', null, el('span', { text: part.label }), el('span', { class: 'd', text: (part.delta > 0 ? '+' : '') + part.delta })));
+    });
+    lines.push(el('div', null, el('span', { text: 'confidence' }), el('span', { class: 'num', text: r.confidence + ' / 100' })));
+    return el('section', { class: 'section' },
+      el('h3', { text: 'Confidence: how the score was reached' }),
+      el('div', { class: 'conf-list' }, lines)
+    );
   }
 
   function workingSection(r) {
@@ -526,13 +552,14 @@
         el('td', { class: 'dim', text: p.category || 'Other' }),
         el('td', { class: 'num', text: fmtUsd(p.tvl_usd) }),
         el('td', { class: 'num', text: fmtUsd(p.mcap_usd) }),
-        el('td', { class: 'num', text: fmtMult(p.ratio) })
+        el('td', { class: 'num', text: fmtMult(p.ratio) }),
+        el('td', null, el('span', { class: 'pool ' + (p.source === 'market' ? 'global' : p.source) }, el('b', { text: p.source === 'category' ? 'C' : p.source === 'family' ? 'F' : 'M' })))
       ));
     });
     return el('section', { class: 'section' },
-      el('h3', { text: 'Peers: token-bearing protocols this multiple is drawn from' }),
+      el('h3', { text: 'Peers: nearest by category or family, then by TVL' }),
       el('table', { class: 'peers' },
-        el('thead', null, el('tr', null, el('th', { text: 'Protocol' }), el('th', { text: 'Category' }), el('th', { text: 'TVL' }), el('th', { text: 'Mcap' }), el('th', { text: 'Mcap/TVL' }))),
+        el('thead', null, el('tr', null, el('th', { text: 'Protocol' }), el('th', { text: 'Category' }), el('th', { text: 'TVL' }), el('th', { text: 'Mcap' }), el('th', { text: 'Mcap/TVL' }), el('th', { text: 'Pool' }))),
         body
       ),
       el('p', { class: 'sub', text: 'A token that already trades is a market fact, so these set the multiple; they are never ranked on the board.' })

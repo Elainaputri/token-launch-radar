@@ -32,11 +32,24 @@ issued.
 
 The full model is in [`dashboard/MODEL.md`](dashboard/MODEL.md), which the judge also reads.
 
+## Model impact of the family map
+
+The category families were widened after a review (capital allocation gathers Risk Curators,
+Onchain Capital Allocators, Yield and Yield Aggregators; credit gathers CDP, lending and stable
+assets; trading gathers Dexs, derivatives and perps). The pool mix moved from **79 category / 51
+family / 48 market** to **79 category / 99 family / 0 market**: no row needs the whole market any
+more. Seven of the top ten now use a family pool instead of the market median (x0.171), and the
+top ten changed with it: Doppler Finance left it and OnRe, OpenTrade and Plume Vaults entered,
+while the first four (Steakhouse Financial, Gauntlet, Veda, USDD) kept their order. That is the
+correct result of a better peer group, not a regression. Confidence is now computed per
+protocol (40 distinct values, 41 to 85) instead of per pool, and 13 rows carry a possible
+parent-token flag.
+
 ## Sensitivity
 
 Each constant was multiplied by 0.9 and 1.1, the board rebuilt, and the ranking compared with the
 base one (`node tools/sensitivity.mjs <snapshot.json>`): 24 perturbations, Spearman rank correlation
-**0.9997 to 1.0000**, mean rank shift at most **0.73**, and the top ten keeps **9 or 10 of 10**
+**0.9997 to 1.0000**, mean rank shift at most **0.63**, and the top ten keeps **9 or 10 of 10**
 members in every case. The weakest perturbation is `chain_ceiling` at x0.9 (max rank shift 6, 9/10
 kept); `size_elasticity`, `growth_weight`, `growth_damping`, `age_floor` and `chain_weight` shift no
 row by more than 5 places. The ranking is not an artifact of any one constant.
