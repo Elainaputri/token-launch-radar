@@ -64,7 +64,8 @@ The tests cover the whole watchlist, that no ranked row records a token or carri
 characters with cost, time and risk, the gate checks that can run locally, byte-for-byte
 determinism, the live/ranked split, no NaN and every range holding its estimate, the
 category-to-family-to-global fallback, bare records with no growth, age or chains, the robust
-statistics, and the below-floor subject filter.
+statistics, the below-floor subject filter, the working multiplying out to each implied value,
+that the dashboard source names no network address, and the screenshots' format and size.
 
 ## Layout
 

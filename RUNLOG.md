@@ -83,3 +83,18 @@ kit's check (14 pass, 0 fail), but make.fun will not take another entry from thi
 another account is a disqualification, so it is not an option. The entry stays ready in
 `github.com/Elainaputri/token-launch-radar` at `a3052cb2b9448c3a81bdb715320ff1ea45534379` in case
 the account's total is raised by a later weighing.
+
+## QA round 3 (after the first submit was refused)
+
+Found while reading the live tab: the search, category, chain and TVL controls stayed active
+there but changed nothing, and the confidence control has no meaning for token-bearing rows.
+
+Fixed: the live table now filters by the same search, category, chain and TVL; the confidence
+control is disabled with a title saying it filters the pre-token board only; the live caption
+says how many of the live protocols are shown. Audited with the same DOM pass
+(`#tab=live&category=Lending`): no NaN or undefined text, no clipped element, no element past
+the viewport, WCAG AA contrast.
+
+Three tests were added to keep the next changes honest: the working shown for each row
+multiplies out to its implied value, the dashboard source names no network address at all, and the
+three screenshots are whole PNGs of 1440x900 within the byte cap.

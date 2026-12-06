@@ -1,7 +1,7 @@
 // The board's contract, checked with node --test: node --test test/model.test.ts
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { globalPool, comparables, median, parseSnapshot, recordsNoToken, trimOutliers, valuate, MODEL } from '../lib/model.ts';
 import { boardIssue, buildRadar, isSubject } from '../lib/radar.ts';
@@ -127,4 +127,40 @@ test('a below-floor subject is added, a wrapped or exchange product is not', () 
 test('the model constants are all finite and the version is stated', () => {
   for (const [k, v] of Object.entries(MODEL)) assert.ok(v !== null && v !== undefined, `${k} is set`);
   assert.match(MODEL.version, /^radar-\d+$/);
+});
+
+test('the shown working multiplies out to the stated implied value', () => {
+  for (const row of board) {
+    const product = row.adjustments.reduce((a, x) => a * x.mult, 1);
+    const computed = row.tvl_usd * row.comparable_ratio * product;
+    assert.ok(Math.abs(computed - row.implied_value_usd) <= 1, `${row.slug}: ${computed} vs ${row.implied_value_usd}`);
+    assert.equal(row.steps[row.steps.length - 1].value, row.steps[row.steps.length - 1].value.trim());
+  }
+});
+
+test('the dashboard source names no network address', () => {
+  const dir = `${here}../dashboard/`;
+  const names = readdirSync(dir).filter((n) => statSync(`${dir}${n}`).isFile());
+  assert.ok(names.some((n) => n.endsWith('.html')));
+  assert.ok(names.some((n) => n.endsWith('.css')));
+  assert.ok(names.some((n) => n.endsWith('.js')));
+  for (const name of names) {
+    const text = readFileSync(`${dir}${name}`, 'utf8');
+    assert.doesNotMatch(text, /https?:\/\//, `${name} names a network address`);
+  }
+});
+
+test('the screenshots are whole PNGs within the gate and readable at 1440x900', () => {
+  const dir = `${here}../screenshots/`;
+  const names = readdirSync(dir).filter((n) => !n.startsWith('.')).sort();
+  assert.ok(names.length >= 3 && names.length <= 4, `${names.length} screenshots`);
+  for (const name of names) {
+    const bytes = readFileSync(`${dir}${name}`);
+    assert.ok(bytes.length <= 524_288, `${name} is ${bytes.length} bytes`);
+    assert.deepEqual([...bytes.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], `${name} is not a PNG`);
+    const width = bytes.readUInt32BE(16);
+    const height = bytes.readUInt32BE(20);
+    assert.equal(Math.max(width, height), 1440);
+    assert.equal(Math.min(width, height), 900);
+  }
 });
